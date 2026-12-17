@@ -26,17 +26,17 @@ export const PROMPTS: Record<AssistantTask, string> = {
     "observé (réussites et difficultés, aide nécessaire, attitude, fatigue, évolution par rapport à " +
     "la séance précédente si elle est notée), et ce qui est prévu ensuite avec la raison quand elle " +
     "est donnée. Organise en trois rubriques, dans cet ordre, chacune commençant sur une nouvelle " +
-    "ligne par son titre : « Fait : » (activités et supports proposés), « Observé : » (tout ce qui a " +
-    "été constaté ou rapporté), « À reprendre : » (suite prévue). Une rubrique peut faire plusieurs " +
+    "ligne par son titre : « Activités : » (activités et supports proposés), « Observations : » (tout ce qui a " +
+    "été constaté ou rapporté), « Prévisions : » (suite prévue). Une rubrique peut faire plusieurs " +
     "phrases. Omets seulement une rubrique sans aucune information. Réponds uniquement avec la note, " +
     "sans titre ni commentaire.\n\nExemple.\nNotes brutes : TypingClub leçon 12 18 mpm 92% ; " +
     "rangée du haut difficile ; fatigue fin de séance ; maman dit qu'il s'entraîne 10 min le soir ; " +
-    "laby niveau 3 aide verbale ; refaire rangée haut\nNote : Fait : Entraînement à la frappe sur " +
-    "TypingClub (leçon 12), puis labyrinthes de niveau 3.\nObservé : Sur TypingClub, [PATIENT-PRÉNOM] " +
+    "laby niveau 3 aide verbale ; refaire rangée haut\nNote : Activités : Entraînement à la frappe sur " +
+    "TypingClub (leçon 12), puis labyrinthes de niveau 3.\nObservations : Sur TypingClub, [PATIENT-PRÉNOM] " +
     "atteint 18 mots par minute avec 92 % de précision ; les touches de la rangée du haut restent " +
     "difficiles. Les labyrinthes de niveau 3 sont réalisés avec une aide verbale. Une fatigue " +
     "apparaît en fin de séance. Sa mère rapporte qu'il s'entraîne environ 10 minutes le soir.\n" +
-    "À reprendre : Poursuivre le travail sur les touches de la rangée du haut.",
+    "Prévisions : Poursuivre le travail sur les touches de la rangée du haut.",
   famille:
     BASE +
     " À partir de la note de séance, rédige un court message pour la famille (3 à 6 phrases), " +

@@ -16,7 +16,7 @@ function esc(s: string) {
 
 /**
  * Texte brut → HTML simple. Met en gras les intertitres de la note de séance
- * (« Fait : », « Observé : », « À reprendre : ») et ceux des anciennes notes DAP.
+ * (« Activités : », « Observations : », « Prévisions : », anciens « Fait / Observé / À reprendre ») et ceux des anciennes notes DAP.
  */
 export function textToHtml(text: string): string {
   return text
@@ -29,7 +29,7 @@ export function textToHtml(text: string): string {
       }
       return `<p>${lines
         .map((l) => {
-          const m = l.match(/^(Fait|Observé|À reprendre|Données|Analyse|Plan)\s*:\s*(.*)$/);
+          const m = l.match(/^(Activités|Observations|Prévisions|Fait|Observé|À reprendre|Données|Analyse|Plan)\s*:\s*(.*)$/);
           return m ? `<strong>${esc(m[1]!)} :</strong> ${esc(m[2]!)}` : esc(l);
         })
         .join("<br>")}</p>`;

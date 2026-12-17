@@ -11,7 +11,7 @@ export function AssistantSettings() {
     <section className="rounded-lg border border-rule bg-sheet p-5">
       <h2 className="mb-2">Assistant de rédaction</h2>
       <p className="mb-3 text-ink-soft">
-        Il met les notes au propre (Fait / Observé / À reprendre), propose les messages aux familles et résume les
+        Il met les notes au propre (Activités / Observations / Prévisions), propose les messages aux familles et résume les
         échanges. Il fonctionne <strong>directement sur cet ordinateur</strong>, grâce à l'IA intégrée à Chrome :
         gratuit, sans compte, et le texte ne quitte pas l'appareil. Le nom du patient est de toute façon masqué.
       </p>

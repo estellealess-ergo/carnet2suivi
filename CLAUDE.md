@@ -14,9 +14,11 @@ français, en langage simple et non technique. Voir README.md pour l'état des �
 - Tableau de bord : tâches et prévisions d'aujourd'hui et des deux jours suivants ; les retards
   restent visibles.
 - Une prévision reprise dans une note disparaît de la liste, mais peut être remise.
-- Notes de séance en trois rubriques courtes : Fait / Observé / À reprendre (plus de DAP),
-  professionnelles, claires et homogènes, utilisables telles quelles. Pendant la séance :
-  mots-clés rapides ; après : débrief guidé de trois questions, à dicter.
+- Notes de séance en trois rubriques courtes : Activités / Observations / Prévisions (anciens noms
+  Fait / Observé / À reprendre toujours reconnus ; plus de DAP), professionnelles, claires et
+  homogènes, utilisables telles quelles. Une nouvelle note s'ouvre avec les trois intitulés déjà
+  écrits (intitulés vides retirés à l'enregistrement) ; plus de débrief. Pendant la séance :
+  mots-clés rapides. Les activités s'insèrent à l'endroit du curseur.
 - Jusqu'à 6 notes de séance ouvertes en même temps (notes côte à côte) ; patients réordonnables à la main.
 
 ## Règles techniques

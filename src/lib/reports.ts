@@ -157,7 +157,7 @@ export function crMaterial(p: Patient, cr: CrData, notes: Note[], goals: Goal[],
   let size = 0;
   for (const n of sessions) {
     const parts = noteParts(n.content_html);
-    const l = `- ${fmtDay(n.note_date)} — Fait : ${parts.fait || "—"} | Observé : ${parts.observe || parts.autre || "—"} | À reprendre : ${parts.reprendre || "—"}`;
+    const l = `- ${fmtDay(n.note_date)} — Activités : ${parts.fait || "—"} | Observations : ${parts.observe || parts.autre || "—"} | Prévisions : ${parts.reprendre || "—"}`;
     if (size + l.length > max) break;
     lines.unshift(l);
     size += l.length;

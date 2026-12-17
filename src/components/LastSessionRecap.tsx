@@ -7,7 +7,7 @@ import { cx } from "./ui";
 import { NotePhotoStrip } from "./NotePhotos";
 
 /**
- * En ouvrant une note : rappel de la dernière séance (Fait / Observé / À reprendre),
+ * En ouvrant une note : rappel de la dernière séance (Activités / Observations / Prévisions),
  * avec des flèches pour remonter aux séances précédentes.
  */
 export function LastSessionRecap({
@@ -34,9 +34,9 @@ export function LastSessionRecap({
   const n = previous[Math.min(i, previous.length - 1)]!;
   const p = noteParts(n.content_html);
   const rows: [string, string, boolean][] = [
-    ["Fait", p.fait, false],
-    ["Observé", p.observe, false],
-    ["À reprendre", p.reprendre, true],
+    ["Activités", p.fait, false],
+    ["Observations", p.observe, false],
+    ["Prévisions", p.reprendre, true],
   ];
   const structured = rows.some(([, v]) => v);
   return (

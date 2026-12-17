@@ -1,4 +1,4 @@
-import { CalendarClock, Camera, ClipboardPaste, Copy, History, ListPlus, MessageCircleQuestion, PackageCheck, Plus, Sparkles, Tags, Target, Undo2, X } from "lucide-react";
+import { CalendarClock, Camera, ClipboardPaste, Copy, History, ListPlus, PackageCheck, Plus, Sparkles, Tags, Target, Undo2, X } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { matchName, parseTitle } from "@/lib/agenda-match";
 import { nextUsualSession } from "@/lib/schedule";
@@ -14,8 +14,9 @@ import { create, update } from "@/lib/repo";
 import type { Forecast, Note, NoteKind, Patient, PendingPhoto } from "@/lib/types";
 import { NotePhotoPicker, attachPhotos } from "./NotePhotos";
 import { RichEditor } from "./RichEditor";
-import { DebriefDialog, QuickCapture } from "./SessionTools";
-import { buildNoteHtml, forgottenFacts, insertInRubric, jotsToRaw, rawToJots } from "@/lib/session-note";
+import { QuickCapture } from "./SessionTools";
+import { NOTE_TEMPLATE, buildNoteHtml, dropEmptyRubrics, forgottenFacts, insertInRubric, isTemplateOnly, jotsToRaw, rawToJots } from "@/lib/session-note";
+import type { Editor } from "@tiptap/react";
 import { ActivityPicker } from "./ActivityPicker";
 import { LastSessionRecap } from "./LastSessionRecap";
 import { Button, Field, Input, Modal, cx, toast } from "./ui";
@@ -54,7 +55,8 @@ export function NoteEditor({
   closeRef?: MutableRefObject<(() => void) | null>;
 }) {
   const draftKey = `note:${note?.id ?? `new:${kind}:${patient.id}`}`;
-  const initialHtml = note?.content_html ?? "";
+  // Nouvelle note de séance : les trois rubriques sont déjà écrites, on remplit directement.
+  const initialHtml = note?.content_html ?? (kind === "seance" ? NOTE_TEMPLATE : "");
   // Les observations de séance sont datées du jour par défaut ; la date reste modifiable.
   const initialDate = note?.note_date ?? (kind === "seance" ? (defaultDate ?? localDay()) : "");
 
@@ -64,7 +66,36 @@ export function NoteEditor({
   const [jots, setJots] = useState<string[]>(initialJots);
   /** Texte avant la mise au propre (pour revenir en arrière, non conservé). */
   const [beforeCleanup, setBeforeCleanup] = useState<string | null>(null);
-  const [debrief, setDebrief] = useState(false);
+  /** Éditeur et curseur : les activités s'insèrent là où le curseur a été posé. */
+  const editorRef = useRef<Editor | null>(null);
+  const cursorSet = useRef(false);
+  const onEditor = useCallback(
+    (ed: Editor) => {
+      editorRef.current = ed;
+      ed.on("selectionUpdate", () => {
+        if (ed.isFocused) cursorSet.current = true;
+      });
+      ed.on("focus", () => (cursorSet.current = true));
+      // Nouvelle note : curseur juste après « Activités : ».
+      if (autoFocus && !note && kind === "seance") {
+        const first = ed.state.doc.firstChild;
+        if (first) setTimeout(() => ed.chain().focus().setTextSelection(first.nodeSize - 1).run(), 0);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  function insertActivity(rubric: Parameters<typeof insertInRubric>[1], text: string) {
+    const ed = editorRef.current;
+    if (!ed || !cursorSet.current) {
+      setHtml((h) => insertInRubric(h, rubric, text));
+      return;
+    }
+    const { from } = ed.state.selection;
+    const before = ed.state.doc.textBetween(ed.state.selection.$from.start(), from, "\n").replace(/\u00a0/g, " ");
+    const sep = !before.trim() ? (/ $/.test(before) || !before ? "" : " ") : /[.;:,!?(]\s*$/.test(before) ? (/\s$/.test(before) ? "" : " ") : /\s$/.test(before) ? "; " : " ; ";
+    ed.chain().focus().unsetAllMarks().insertContent(sep + text).run();
+  }
   const goals = useGoals(kind === "seance" ? patient.id : undefined).filter((g) => g.status === "en_cours" || note?.goal_ids?.includes(g.id));
   const initialGoalIds = useMemo(() => note?.goal_ids ?? [], [note?.goal_ids]);
   const [goalIds, setGoalIds] = useState<string[]>(initialGoalIds);
@@ -132,14 +163,15 @@ export function NoteEditor({
       toast("Choisis la date de la note avant d'enregistrer.", "error");
       return false;
     }
-    if (isEmptyHtml(html) && jots.length === 0 && photos.length === 0) {
+    const filled = isTemplateOnly(html) ? "" : dropEmptyRubrics(html);
+    if (isEmptyHtml(filled) && jots.length === 0 && photos.length === 0) {
       toast("La note est vide.", "error");
       return false;
     }
     const raw = jotsToRaw(jots);
     // Des mots-clés sans note rédigée : ils deviennent le contenu, pour ne rien perdre.
-    const content = !isEmptyHtml(html)
-      ? html
+    const content = !isEmptyHtml(filled)
+      ? filled
       : jots.length
         ? buildNoteHtml({ fait: "", observe: jots.join(" ; "), reprendre: "" })
         : `<p>Photo${photos.length > 1 ? "s" : ""} de la séance.</p>`;
@@ -169,7 +201,7 @@ export function NoteEditor({
 
   const sourceText = () =>
     [
-      htmlToText(html),
+      htmlToText(isTemplateOnly(html) ? "" : dropEmptyRubrics(html)),
       jots.length ? `Mots-clés de séance : ${jots.join(" ; ")}` : "",
       goalIds.length ? `Objectifs travaillés : ${goals.filter((g) => goalIds.includes(g.id)).map((g) => g.title).join(" ; ")}` : "",
     ]
@@ -203,7 +235,7 @@ export function NoteEditor({
 
   useLocalAi(); // se remet à jour quand l'assistant de l'ordinateur devient disponible
   const canAssist = assistantAvailable();
-  const empty = isEmptyHtml(html) && jots.length === 0;
+  const empty = (isEmptyHtml(html) || isTemplateOnly(html)) && jots.length === 0;
 
   const recap = kind === "seance" ? <LastSessionRecap patientId={patient.id} day={day} currentId={note?.id} compact={compact} defaultOpen={!compact} /> : null;
 
@@ -294,7 +326,7 @@ export function NoteEditor({
         </Field>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {canAssist && (
-            <Button size="sm" onClick={cleanUp} disabled={busy || empty} title="Rédige la note complète en trois rubriques : Fait, Observé, À reprendre">
+            <Button size="sm" onClick={cleanUp} disabled={busy || empty} title="Rédige la note complète en trois rubriques : Activités, Observations, Prévisions">
               <Sparkles className="size-4" />
               {busy ? "Mise au propre…" : "Mettre au propre"}
             </Button>
@@ -368,13 +400,6 @@ export function NoteEditor({
               {toolBtn("activites", "Activités", ListPlus)}
               {toolBtn("photos", "Photos", Camera, photos.length)}
               {goals.length > 0 && toolBtn("objectifs", "Objectifs", Target, goalIds.length)}
-              <button
-                type="button"
-                onClick={() => setDebrief(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-pen bg-pen-soft px-3 py-1.5 text-sm font-semibold text-pen hover:bg-pen hover:text-white"
-              >
-                <MessageCircleQuestion className="size-4" aria-hidden /> Débrief
-              </button>
             </div>
           )}
           {kind !== "seance" && (
@@ -384,7 +409,7 @@ export function NoteEditor({
           {panel && (
             <div className="mb-3 rounded-md border border-rule bg-paper p-3">
               {panel === "mots" && <QuickCapture jots={jots} onChange={setJots} />}
-              {panel === "activites" && <ActivityPicker patientId={patient.id} onInsert={(r, t) => setHtml((h) => insertInRubric(h, r, t))} />}
+              {panel === "activites" && <ActivityPicker patientId={patient.id} onInsert={insertActivity} />}
               {panel === "photos" && (
                 <NotePhotoPicker
                   noteId={note?.id}
@@ -426,8 +451,9 @@ export function NoteEditor({
               value={html}
               onChange={setHtml}
               autoFocus={autoFocus && !note}
+              onEditor={onEditor}
               minHeight={compact ? "16rem" : "18rem"}
-              placeholder={kind === "seance" ? "Fait, Observé, À reprendre… Écris, dicte, ou utilise le débrief." : "Écrire ou dicter…"}
+              placeholder={kind === "seance" ? "Activités, Observations, Prévisions… Écris ou dicte." : "Écrire ou dicter…"}
             />
           </div>
 
@@ -455,15 +481,6 @@ export function NoteEditor({
         </Button>
       </div>
 
-      <DebriefDialog
-        open={debrief}
-        jots={jots}
-        onClose={() => setDebrief(false)}
-        onDone={(d) => {
-          setHtml((h) => (isEmptyHtml(h) ? "" : h) + buildNoteHtml(d));
-          setDebrief(false);
-        }}
-      />
       {guard.dialog}
       {note && (
         <VersionsDialog

@@ -212,7 +212,7 @@ export function ActivityPicker({
                 </Field>
               ))}
             </div>
-            <Field label="Dans la rubrique" className="w-48">
+            <Field label="Rubrique" hint="Utilisée si le curseur n'est pas placé dans la note" className="w-72">
               <Select
                 value={filling.rubric}
                 onChange={(e) =>

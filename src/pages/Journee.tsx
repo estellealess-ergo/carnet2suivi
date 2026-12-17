@@ -27,7 +27,7 @@ import { db } from "@/lib/db";
 import { PLACE_LABEL, fullName } from "@/lib/labels";
 import { useForecasts, useNotes, usePatients } from "@/lib/queries";
 import { create, remove, update } from "@/lib/repo";
-import { applyDayChanges, groupNotesUrl, groupsOf, patientsForDay, weekParity, type DayEntry, type DayGroup } from "@/lib/schedule";
+import { applyDayChanges, groupNotesUrl, groupsOf, isoWeek, patientsForDay, weekParity, type DayEntry, type DayGroup } from "@/lib/schedule";
 import type { Patient, Weekday } from "@/lib/types";
 
 /**
@@ -96,7 +96,7 @@ export function Journee() {
         title="Ma journée"
         subtitle={
           <span className="first-letter:uppercase">
-            {relativeDay(day, today)} · {fmtLongDay(day)} · semaine {weekParity(day)} · {entries.length} patient
+            {relativeDay(day, today)} · {fmtLongDay(day)} · <strong className="text-ink">semaine {isoWeek(day)}</strong> ({weekParity(day)}) · {entries.length} patient
             {entries.length > 1 ? "s" : ""}
           </span>
         }

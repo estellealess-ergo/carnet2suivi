@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { textToHtml } from "../html";
-import { buildNoteHtml, forgottenFacts, fillTemplate, insertInRubric, jotsToRaw, keywordSuggestions, rawToJots, templateFields } from "../session-note";
+import { NOTE_TEMPLATE, dropEmptyRubrics, isTemplateOnly, noteParts, buildNoteHtml, forgottenFacts, fillTemplate, insertInRubric, jotsToRaw, keywordSuggestions, rawToJots, templateFields } from "../session-note";
 
 describe("note de séance en trois rubriques", () => {
   it("compose la note à partir du débrief, sans rubrique vide", () => {
     const html = buildNoteHtml({ fait: "Dobble, lignage Seyès", observe: "3/5 sans modèle <aide verbale>", reprendre: "" });
     expect(html).toBe(
-      "<p><strong>Fait :</strong> Dobble, lignage Seyès</p><p><strong>Observé :</strong> 3/5 sans modèle &lt;aide verbale&gt;</p>",
+      "<p><strong>Activités :</strong> Dobble, lignage Seyès</p><p><strong>Observations :</strong> 3/5 sans modèle &lt;aide verbale&gt;</p>",
     );
   });
 
@@ -55,10 +55,18 @@ describe("activités enregistrées", () => {
     );
   });
   it("ajoute dans la bonne rubrique", () => {
-    expect(insertInRubric("<p></p>", "fait", "A")).toBe("<p><strong>Fait :</strong> A</p>");
+    expect(insertInRubric("<p></p>", "fait", "A")).toBe("<p><strong>Activités :</strong> A</p>");
     const n = "<p><strong>Fait :</strong> A</p><p><strong>À reprendre :</strong> C</p>";
     expect(insertInRubric(n, "fait", "B")).toBe("<p><strong>Fait :</strong> A ; B</p><p><strong>À reprendre :</strong> C</p>");
-    expect(insertInRubric(n, "observe", "O")).toBe("<p><strong>Fait :</strong> A</p><p><strong>Observé :</strong> O</p><p><strong>À reprendre :</strong> C</p>");
+    expect(insertInRubric(n, "observe", "O")).toBe("<p><strong>Fait :</strong> A</p><p><strong>Observations :</strong> O</p><p><strong>À reprendre :</strong> C</p>");
+  });
+  it("note préremplie : écrire directement sous les rubriques", () => {
+    expect(isTemplateOnly(NOTE_TEMPLATE)).toBe(true);
+    const n = insertInRubric(NOTE_TEMPLATE, "observe", "18 mpm");
+    expect(isTemplateOnly(n)).toBe(false);
+    expect(dropEmptyRubrics(n)).toBe("<p><strong>Observations :</strong> 18 mpm</p>");
+    expect(noteParts(n).observe).toBe("18 mpm");
+    expect(noteParts("<p><strong>Fait :</strong> X</p><p>À reprendre : Y</p>")).toMatchObject({ fait: "X", reprendre: "Y" });
   });
 });
 
