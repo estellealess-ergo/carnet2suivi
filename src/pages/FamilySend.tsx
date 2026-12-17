@@ -177,10 +177,10 @@ function ReportCard({
               variant="ghost"
               onClick={async () => {
                 await copyForClaude("famille", htmlToText(note.content_html), patient);
-                toast("Copié. Colle-le dans Claude, puis copie sa réponse et clique sur « Coller la réponse ».");
+                toast("Note copiée (nom masqué). Colle-la dans Claude, puis copie sa réponse et clique sur « Coller la réponse ».");
               }}
             >
-              <Copy className="size-4" /> Copier pour Claude
+              <Copy className="size-4" /> Copier la note pour Claude
             </Button>
             <Button
               size="sm"

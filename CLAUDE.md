@@ -50,7 +50,7 @@ français, en langage simple et non technique. Voir README.md pour l'état des �
   e-mail personnels (dépôt public). Auteur des commits : `estellealess-ergo <estellealess-ergo@users.noreply.github.com>`.
 - Envoi aux familles : WhatsApp par lien (un clic par contact), pas d'API payante.
 - Assistant sans serveur : IA intégrée à Chrome (`src/lib/local-ai.ts`, consignes dans `src/lib/prompts.ts`)
-  ou copier-coller vers Claude avec pseudonymisation (`copyForClaude` / `pasteFromClaude`).
+  ou copier-coller vers Claude avec pseudonymisation (`copyForClaude` / `pasteFromClaude`) : pour les notes et les messages aux familles, seul le texte (nom masqué) est copié, les consignes sont dans la conversation Claude habituelle de la praticienne ; « Coller le message pour les parents » enregistre un brouillon dans « Envoi aux familles ».
 - Liaison directe téléphone ↔ ordinateur (`src/lib/peer-sync.ts`) : synchronise `TABLES` + `documents` sans serveur de données, messages chiffrés AES-GCM avec la clé de l'association. Toute nouvelle table locale à partager doit y être prise en compte.
 - Google Agenda : LECTURE SEULE (`calendar.events.readonly`, uniquement des GET), depuis le navigateur ; ne jamais écrire dans l'agenda ni y envoyer d'information clinique. L'ID client OAuth est saisi dans l'app, jamais committé.
 - Google Tasks (`src/lib/google-tasks.ts`, accès `auth/tasks` demandé seulement si activé) : synchro dans les deux sens, UNIQUEMENT dans la liste « Carnet de suivi ». N'envoyer que le texte, la date et fait/à faire ; jamais le nom de famille ; le prénom seulement si le réglage est activé (désactivé par défaut).

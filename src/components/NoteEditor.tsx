@@ -1,4 +1,19 @@
-import { CalendarClock, Camera, ClipboardPaste, Copy, History, ListPlus, PackageCheck, Plus, Sparkles, Tags, Target, Undo2, X } from "lucide-react";
+import {
+  CalendarClock,
+  Camera,
+  MessageCircle,
+  ClipboardPaste,
+  Copy,
+  History,
+  ListPlus,
+  PackageCheck,
+  Plus,
+  Sparkles,
+  Tags,
+  Target,
+  Undo2,
+  X,
+} from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { matchName, parseTitle } from "@/lib/agenda-match";
 import { nextUsualSession } from "@/lib/schedule";
@@ -79,7 +94,16 @@ export function NoteEditor({
       // Nouvelle note : curseur juste après « Activités : ».
       if (autoFocus && !note && kind === "seance") {
         const first = ed.state.doc.firstChild;
-        if (first) setTimeout(() => ed.chain().focus().setTextSelection(first.nodeSize - 1).run(), 0);
+        if (first)
+          setTimeout(
+            () =>
+              ed
+                .chain()
+                .focus()
+                .setTextSelection(first.nodeSize - 1)
+                .run(),
+            0,
+          );
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,8 +117,22 @@ export function NoteEditor({
     }
     const { from } = ed.state.selection;
     const before = ed.state.doc.textBetween(ed.state.selection.$from.start(), from, "\n").replace(/\u00a0/g, " ");
-    const sep = !before.trim() ? (/ $/.test(before) || !before ? "" : " ") : /[.;:,!?(]\s*$/.test(before) ? (/\s$/.test(before) ? "" : " ") : /\s$/.test(before) ? "; " : " ; ";
-    ed.chain().focus().unsetAllMarks().insertContent(sep + text).run();
+    const sep = !before.trim()
+      ? / $/.test(before) || !before
+        ? ""
+        : " "
+      : /[.;:,!?(]\s*$/.test(before)
+        ? /\s$/.test(before)
+          ? ""
+          : " "
+        : /\s$/.test(before)
+          ? "; "
+          : " ; ";
+    ed.chain()
+      .focus()
+      .unsetAllMarks()
+      .insertContent(sep + text)
+      .run();
   }
   const goals = useGoals(kind === "seance" ? patient.id : undefined).filter((g) => g.status === "en_cours" || note?.goal_ids?.includes(g.id));
   const initialGoalIds = useMemo(() => note?.goal_ids ?? [], [note?.goal_ids]);
@@ -108,12 +146,21 @@ export function NoteEditor({
   // Côte à côte : outils fermés pour garder la place d'écrire.
   const [panel, setPanel] = useState<Panel>(kind === "seance" && !note && !compact ? "mots" : null);
   const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState<{ html: string; saved_at: string; note_date: string | null; jots?: string[]; photos?: PendingPhoto[] } | null>(null);
+  const [draft, setDraft] = useState<{
+    html: string;
+    saved_at: string;
+    note_date: string | null;
+    jots?: string[];
+    photos?: PendingPhoto[];
+  } | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const savedRef = useRef(false);
   const releaseRef = useRef<(() => void) | null>(null);
 
+  /** Message pour les parents collé depuis Claude : enregistré avec la note, prêt dans « Envoi aux familles ». */
+  const [familyMsg, setFamilyMsg] = useState("");
   const dirty =
+    familyMsg.trim() !== "" ||
     html !== initialHtml ||
     day !== initialDate ||
     transfers.length > 0 ||
@@ -134,7 +181,14 @@ export function NoteEditor({
     if (!dirty) return;
     const t = setTimeout(() => {
       if (savedRef.current) return;
-      void db.drafts.put({ key: draftKey, html, note_date: day || null, jots, photos, saved_at: new Date().toISOString() });
+      void db.drafts.put({
+        key: draftKey,
+        html,
+        note_date: day || null,
+        jots,
+        photos,
+        saved_at: new Date().toISOString(),
+      });
     }, 3000);
     return () => clearTimeout(t);
   }, [html, day, jots, photos, dirty, draftKey]);
@@ -143,7 +197,14 @@ export function NoteEditor({
   function addPhotos(added: PendingPhoto[]) {
     const next = [...photos, ...added];
     setPhotos(next);
-    void db.drafts.put({ key: draftKey, html, note_date: day || null, jots, photos: next, saved_at: new Date().toISOString() });
+    void db.drafts.put({
+      key: draftKey,
+      html,
+      note_date: day || null,
+      jots,
+      photos: next,
+      saved_at: new Date().toISOString(),
+    });
     toast(added.length > 1 ? `${added.length} photos ajoutées` : "Photo ajoutée");
   }
 
@@ -158,41 +219,93 @@ export function NoteEditor({
   }, [day, kind, patient.id, allPatients]);
   const nextDate = agendaNext ?? (day ? nextUsualSession(patient, day) : null);
 
-  const save = useCallback(async (leaving = false): Promise<boolean> => {
-    if (!day) {
-      toast("Choisis la date de la note avant d'enregistrer.", "error");
-      return false;
-    }
-    const filled = isTemplateOnly(html) ? "" : dropEmptyRubrics(html);
-    if (isEmptyHtml(filled) && jots.length === 0 && photos.length === 0) {
-      toast("La note est vide.", "error");
-      return false;
-    }
-    const raw = jotsToRaw(jots);
-    // Des mots-clés sans note rédigée : ils deviennent le contenu, pour ne rien perdre.
-    const content = !isEmptyHtml(filled)
-      ? filled
-      : jots.length
-        ? buildNoteHtml({ fait: "", observe: jots.join(" ; "), reprendre: "" })
-        : `<p>Photo${photos.length > 1 ? "s" : ""} de la séance.</p>`;
-    try {
-      const saved = note
-        ? (await update("notes", note.id, { content_html: content, note_date: day, raw_text: raw, goal_ids: goalIds }), note)
-        : await create("notes", { patient_id: patient.id, kind, note_date: day, content_html: content, raw_text: raw, goal_ids: goalIds });
-      for (const id of transfers) await update("forecasts", id, { status: "transferee", note_id: saved.id });
-      if (photos.length) await attachPhotos(photos, patient.id, saved.id, day);
-      for (const it of prep) await create("forecasts", { patient_id: patient.id, content: `À préparer : ${it.content}`, planned_date: it.date, status: "a_faire", note_id: null });
-      savedRef.current = true;
-      releaseRef.current?.();
-      await db.drafts.delete(draftKey);
-      toast("Note enregistrée");
-      if (!leaving) onDone();
-      return true;
-    } catch (e) {
-      toast((e as Error).message, "error");
-      return false;
-    }
-  }, [day, html, jots, goalIds, photos, prep, note, patient.id, kind, transfers, draftKey, onDone]);
+  const save = useCallback(
+    async (leaving = false): Promise<boolean> => {
+      if (!day) {
+        toast("Choisis la date de la note avant d'enregistrer.", "error");
+        return false;
+      }
+      const filled = isTemplateOnly(html) ? "" : dropEmptyRubrics(html);
+      if (isEmptyHtml(filled) && jots.length === 0 && photos.length === 0) {
+        toast("La note est vide.", "error");
+        return false;
+      }
+      const raw = jotsToRaw(jots);
+      // Des mots-clés sans note rédigée : ils deviennent le contenu, pour ne rien perdre.
+      const content = !isEmptyHtml(filled)
+        ? filled
+        : jots.length
+          ? buildNoteHtml({
+              fait: "",
+              observe: jots.join(" ; "),
+              reprendre: "",
+            })
+          : `<p>Photo${photos.length > 1 ? "s" : ""} de la séance.</p>`;
+      try {
+        const saved = note
+          ? (await update("notes", note.id, {
+              content_html: content,
+              note_date: day,
+              raw_text: raw,
+              goal_ids: goalIds,
+            }),
+            note)
+          : await create("notes", {
+              patient_id: patient.id,
+              kind,
+              note_date: day,
+              content_html: content,
+              raw_text: raw,
+              goal_ids: goalIds,
+            });
+        for (const id of transfers)
+          await update("forecasts", id, {
+            status: "transferee",
+            note_id: saved.id,
+          });
+        if (photos.length) await attachPhotos(photos, patient.id, saved.id, day);
+        if (familyMsg.trim()) {
+          const existing = (await db.family_reports.where("note_id").equals(saved.id).toArray()).find((r) => !r.deleted_at);
+          if (existing)
+            await update("family_reports", existing.id, {
+              content: familyMsg.trim(),
+              status: "brouillon",
+            });
+          else
+            await create("family_reports", {
+              patient_id: patient.id,
+              note_id: saved.id,
+              report_date: day,
+              content: familyMsg.trim(),
+              status: "brouillon",
+              sent_at: null,
+              sent_via: null,
+              recipients: null,
+              published: false,
+              patient_first_name: patient.first_name,
+            });
+        }
+        for (const it of prep)
+          await create("forecasts", {
+            patient_id: patient.id,
+            content: `À préparer : ${it.content}`,
+            planned_date: it.date,
+            status: "a_faire",
+            note_id: null,
+          });
+        savedRef.current = true;
+        releaseRef.current?.();
+        await db.drafts.delete(draftKey);
+        toast(familyMsg.trim() ? "Note enregistrée · message prêt dans « Envoi aux familles »" : "Note enregistrée");
+        if (!leaving) onDone();
+        return true;
+      } catch (e) {
+        toast((e as Error).message, "error");
+        return false;
+      }
+    },
+    [day, html, jots, goalIds, photos, prep, note, patient, kind, transfers, draftKey, onDone, familyMsg],
+  );
 
   const label = `${kind === "seance" ? "Note de séance" : "Note"} — ${fullName(patient)}`;
   const guard = useUnsavedGuard({ dirty, label, onSave: save });
@@ -203,7 +316,12 @@ export function NoteEditor({
     [
       htmlToText(isTemplateOnly(html) ? "" : dropEmptyRubrics(html)),
       jots.length ? `Mots-clés de séance : ${jots.join(" ; ")}` : "",
-      goalIds.length ? `Objectifs travaillés : ${goals.filter((g) => goalIds.includes(g.id)).map((g) => g.title).join(" ; ")}` : "",
+      goalIds.length
+        ? `Objectifs travaillés : ${goals
+            .filter((g) => goalIds.includes(g.id))
+            .map((g) => g.title)
+            .join(" ; ")}`
+        : "",
     ]
       .filter(Boolean)
       .join("\n\n");
@@ -218,8 +336,7 @@ export function NoteEditor({
       setBeforeCleanup(html);
       setHtml(textToHtml(out));
       const lost = forgottenFacts(text, out);
-      if (lost.length)
-        toast(`Attention, l'assistant a peut-être oublié : ${lost.join(", ")}. Vérifie, ou reviens au texte d'origine.`, "error");
+      if (lost.length) toast(`Attention, l'assistant a peut-être oublié : ${lost.join(", ")}. Vérifie, ou reviens au texte d'origine.`, "error");
       else toast("Note mise au propre. Relis-la avant d'enregistrer.");
     } catch (e) {
       toast((e as Error).message, "error");
@@ -275,8 +392,26 @@ export function NoteEditor({
           </ul>
         </section>
       )}
-      {kind === "seance" && (
-        <PrepareNext items={prep} onChange={setPrep} suggestion={nextDate} />
+      {kind === "seance" && <PrepareNext items={prep} onChange={setPrep} suggestion={nextDate} />}
+      {familyMsg !== "" && (
+        <div className="rounded-md border border-pen/40 bg-pen-soft/40 p-3">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-sm font-semibold">
+              <MessageCircle className="size-4 text-pen" aria-hidden /> Message pour les parents
+            </span>
+            <button type="button" className="text-xs text-ink-soft underline hover:text-late" onClick={() => setFamilyMsg("")}>
+              Retirer
+            </button>
+          </div>
+          <textarea
+            value={familyMsg}
+            onChange={(e) => setFamilyMsg(e.target.value)}
+            rows={Math.min(12, Math.max(4, familyMsg.split("\n").length + 1))}
+            className="w-full rounded-md border border-rule bg-sheet p-2 text-sm"
+            aria-label="Message pour les parents"
+          />
+          <p className="mt-1 text-xs text-ink-soft">Enregistré avec la note ; tu l'envoies ensuite depuis « Envoi aux familles » (WhatsApp, e-mail).</p>
+        </div>
       )}
     </>
   );
@@ -285,9 +420,7 @@ export function NoteEditor({
     <div className={cx("flex flex-col", compact ? "h-full" : "")}>
       {draft && (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-pen-soft p-3 text-sm">
-          <span className="flex-1">
-            Un brouillon non enregistré du {fmtDateTime(draft.saved_at)} a été retrouvé.
-          </span>
+          <span className="flex-1">Un brouillon non enregistré du {fmtDateTime(draft.saved_at)} a été retrouvé.</span>
           <Button
             size="sm"
             variant="primary"
@@ -314,9 +447,7 @@ export function NoteEditor({
         </div>
       )}
       {reopened && (
-        <p className="mb-3 rounded-md bg-pen-soft px-3 py-2 text-sm">
-          La note de ce jour existe déjà : tu la complètes ici, sans créer de nouvelle note.
-        </p>
+        <p className="mb-3 rounded-md bg-pen-soft px-3 py-2 text-sm">La note de ce jour existe déjà : tu la complètes ici, sans créer de nouvelle note.</p>
       )}
 
       {/* En-tête : date à gauche, rédaction (assistant, Claude, versions) à droite. */}
@@ -326,7 +457,12 @@ export function NoteEditor({
         </Field>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {canAssist && (
-            <Button size="sm" onClick={cleanUp} disabled={busy || empty} title="Rédige la note complète en trois rubriques : Activités, Observations, Prévisions">
+            <Button
+              size="sm"
+              onClick={cleanUp}
+              disabled={busy || empty}
+              title="Rédige la note complète en trois rubriques : Activités, Observations, Prévisions"
+            >
               <Sparkles className="size-4" />
               {busy ? "Mise au propre…" : "Mettre au propre"}
             </Button>
@@ -336,7 +472,7 @@ export function NoteEditor({
               <Copy className="size-4" aria-hidden /> Claude
             </summary>
             <div className="absolute right-0 z-20 mt-1 w-64 space-y-1 rounded-md border border-rule bg-sheet p-2 shadow-lg">
-              <p className="px-1 pb-1 text-xs text-ink-soft">Rédaction plus riche, nom de l'enfant masqué.</p>
+              <p className="px-1 pb-1 text-xs text-ink-soft">Copie la note seule (nom de l'enfant masqué), à coller dans ta conversation Claude habituelle.</p>
               <Button
                 size="sm"
                 variant="ghost"
@@ -344,10 +480,25 @@ export function NoteEditor({
                 disabled={empty}
                 onClick={async () => {
                   await copyForClaude("note", sourceText(), patient);
-                  toast("Copié. Colle-le dans Claude, puis copie sa réponse et clique sur « Coller la réponse ».");
+                  toast("Note copiée. Colle-la dans Claude, puis copie sa réponse et clique sur « Coller le message pour les parents ».");
                 }}
               >
-                <Copy className="size-4" /> Copier pour Claude
+                <Copy className="size-4" /> Copier la note
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="w-full justify-start"
+                onClick={async () => {
+                  try {
+                    setFamilyMsg(await pasteFromClaude(patient));
+                    toast("Message repris, avec le prénom. Il sera enregistré avec la note.");
+                  } catch (e) {
+                    toast((e as Error).message, "error");
+                  }
+                }}
+              >
+                <MessageCircle className="size-4" /> Coller le message pour les parents
               </Button>
               <Button
                 size="sm"
@@ -364,7 +515,7 @@ export function NoteEditor({
                   }
                 }}
               >
-                <ClipboardPaste className="size-4" /> Coller la réponse
+                <ClipboardPaste className="size-4" /> Remplacer la note par la réponse
               </Button>
             </div>
           </details>
@@ -402,9 +553,7 @@ export function NoteEditor({
               {goals.length > 0 && toolBtn("objectifs", "Objectifs", Target, goalIds.length)}
             </div>
           )}
-          {kind !== "seance" && (
-            <div className="mb-2">{toolBtn("photos", "Photos", Camera, photos.length)}</div>
-          )}
+          {kind !== "seance" && <div className="mb-2">{toolBtn("photos", "Photos", Camera, photos.length)}</div>}
 
           {panel && (
             <div className="mb-3 rounded-md border border-rule bg-paper p-3">
@@ -557,17 +706,7 @@ function PrepareNext({ items, onChange, suggestion }: { items: PrepItem[]; onCha
   );
 }
 
-function VersionsDialog({
-  noteId,
-  open,
-  onClose,
-  onRestore,
-}: {
-  noteId: string;
-  open: boolean;
-  onClose: () => void;
-  onRestore: (html: string) => void;
-}) {
+function VersionsDialog({ noteId, open, onClose, onRestore }: { noteId: string; open: boolean; onClose: () => void; onRestore: (html: string) => void }) {
   const versions = useNoteVersions(open ? noteId : undefined);
   return (
     <Modal open={open} onClose={onClose} title="Versions précédentes" wide>
@@ -629,7 +768,10 @@ export function useSameDayNote(patientId: string | undefined, day: string, enabl
         : null,
     [patientId, day, enabled],
   );
-  const [frozen, setFrozen] = useState<{ key: string; note: Note | null } | null>(null);
+  const [frozen, setFrozen] = useState<{
+    key: string;
+    note: Note | null;
+  } | null>(null);
   const key = `${patientId}|${day}|${enabled}`;
   useEffect(() => {
     if (found !== undefined && frozen?.key !== key) setFrozen({ key, note: found });
@@ -661,9 +803,7 @@ export function NoteModal({
   defaultDate?: string;
 }) {
   const closeRef = useRef<(() => void) | null>(null);
-  const title = patient
-    ? `${note ? "Modifier la note" : kind === "seance" ? "Note de séance" : "Note générale"} — ${fullName(patient)}`
-    : "";
+  const title = patient ? `${note ? "Modifier la note" : kind === "seance" ? "Note de séance" : "Note générale"} — ${fullName(patient)}` : "";
   return (
     <Modal open={patient !== null} onClose={() => closeRef.current?.()} title={title} wide={kind === "seance" ? "xl" : true}>
       {patient && <SessionNoteEditor patient={patient} note={note} kind={kind} onDone={onDone} closeRef={closeRef} defaultDate={defaultDate} />}

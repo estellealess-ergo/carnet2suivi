@@ -31,12 +31,14 @@ export async function askAssistant(task: AssistantTask, text: string, patient: P
 /* ------------------------------------------------------------------ avec Claude, par copier-coller */
 
 /**
- * Prépare la demande à coller dans Claude : consignes + texte, avec le nom du patient masqué.
- * Seul le texte de la séance sort de l'application, jamais l'identité du patient.
+ * Copie le texte à coller dans Claude, avec le nom du patient masqué. Seul le texte de la séance
+ * sort de l'application, jamais l'identité du patient.
+ * Notes et messages aux familles : le texte seul (les consignes sont déjà dans la conversation
+ * Claude où la praticienne colle toujours ses notes). Compte rendu : consignes + texte.
  */
 export async function copyForClaude(task: AssistantTask, text: string, patient: Person) {
-  const demande = `${PROMPTS[task]}\n\n---\n\n${pseudo(patient).hide(text)}`;
-  await navigator.clipboard.writeText(demande);
+  const hidden = pseudo(patient).hide(text);
+  await navigator.clipboard.writeText(task === "note" || task === "famille" ? hidden : `${PROMPTS[task]}\n\n---\n\n${hidden}`);
 }
 
 /** Lit la réponse copiée depuis Claude et remet le nom du patient. */
